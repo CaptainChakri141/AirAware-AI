@@ -11,6 +11,7 @@ import {
   Sparkles,
   User,
 } from "lucide-react";
+import { clientAskAirBuddy } from "@/lib/client-api";
 import type {
   AirQualitySnapshot,
   ChatMessage,
@@ -66,26 +67,20 @@ export default function AirBuddyModule({ snapshot, profile }: AirBuddyModuleProp
     setSending(true);
 
     try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: trimmed,
-          snapshot,
-          profile,
-          history: nextMessages.slice(-8).map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
-        }),
-      });
-      const data = await res.json();
+      const data = await clientAskAirBuddy(
+        trimmed,
+        snapshot,
+        profile,
+        nextMessages.slice(-8).map((m) => ({
+          role: m.role,
+          content: m.content,
+        }))
+      );
       const assistantMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: "assistant",
         content:
           data.reply ||
-          data.error ||
           "Sorry, I could not process that request. Please try again.",
         timestampIso: data.timestampIso || new Date().toISOString(),
         engine: data.engine,

@@ -28,6 +28,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { clientSearchLocations } from "@/lib/client-api";
 import { getCpcbStyle } from "@/lib/cpcb-aqi";
 import type { AirQualitySnapshot, LocationOption } from "@/types/airaware";
 
@@ -89,11 +90,8 @@ export default function AirQualityModule({
     if (!searchQuery.trim()) return;
     setSearching(true);
     try {
-      const res = await fetch(`/api/locations?q=${encodeURIComponent(searchQuery.trim())}`);
-      if (res.ok) {
-        const data = (await res.json()) as { locations?: LocationOption[] };
-        setSearchResults(data.locations ?? []);
-      }
+      const results = await clientSearchLocations(searchQuery.trim());
+      setSearchResults(results);
     } finally {
       setSearching(false);
     }

@@ -49,10 +49,20 @@ export default function SettingsModule({
   const supabaseEnabled = isSupabaseConfigured();
 
   useEffect(() => {
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then((d) => setHealth(d))
-      .catch(() => {});
+    if (process.env.NEXT_PUBLIC_STATIC_EXPORT === "true") {
+      setHealth({
+        integrations: {
+          geminiConfigured: false,
+          supabaseConfigured: supabaseEnabled,
+          openMeteoEnabled: true,
+        },
+      });
+    } else {
+      fetch("/api/health")
+        .then((r) => r.json())
+        .then((d) => setHealth(d))
+        .catch(() => {});
+    }
 
     const sb = getSupabaseBrowserClient();
     if (sb) {

@@ -21,6 +21,11 @@ import {
 } from "lucide-react";
 import AirQualityModule from "@/components/AirQualityModule";
 import RightAiPanel from "@/components/RightAiPanel";
+import {
+  clientFetchAirQuality,
+  clientFetchRecommendations,
+  clientFetchRoutine,
+} from "@/lib/client-api";
 import { getCpcbStyle } from "@/lib/cpcb-aqi";
 import {
   buildDemoAirQualitySnapshot,
@@ -162,7 +167,7 @@ export default function AirAwareApp({
   const [alertPrefs, setAlertPrefs] = useState<AlertPreferences>(DEFAULT_ALERT_PREFS);
   const [dismissedAlerts, setDismissedAlerts] = useState<string[]>([]);
 
-  const skipInitialFetchRef = useRef(true);
+  const skipInitialFetchRef = useRef(!initialSnapshot.isDemoData);
   const aiAbortRef = useRef<AbortController | null>(null);
 
   // Close mobile drawers on Escape key
@@ -227,20 +232,7 @@ export default function AirAwareApp({
 
   const fetchLocationSnapshot = useCallback(
     async (loc: LocationOption, forceDemo: boolean, signal?: AbortSignal) => {
-      const params = new URLSearchParams({
-        id: loc.id,
-        name: loc.name,
-        city: loc.city,
-        lat: String(loc.lat),
-        lon: String(loc.lon),
-        demo: forceDemo ? "true" : "false",
-      });
-      if (loc.pinCode) params.set("pinCode", loc.pinCode);
-      if (loc.state) params.set("state", loc.state);
-
-      const res = await fetch(`/api/air-quality?${params.toString()}`, { signal });
-      if (!res.ok) return null;
-      return (await res.json()) as AirQualitySnapshot;
+      return clientFetchAirQuality(loc, forceDemo, signal);
     },
     []
   );
@@ -305,29 +297,16 @@ export default function AirAwareApp({
 
       setLoadingRecs(true);
       setLoadingRoutine(true);
-      const body = JSON.stringify({ snapshot: snap, profile: prof });
 
       try {
-        const [recRes, rtRes] = await Promise.all([
-          fetch("/api/recommendations", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body,
-            signal: controller.signal,
-          }),
-          fetch("/api/routine", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body,
-            signal: controller.signal,
-          }),
+        const [recData, rtData] = await Promise.all([
+          clientFetchRecommendations(snap, prof, controller.signal),
+          clientFetchRoutine(snap, prof, controller.signal),
         ]);
 
-        if (recRes.ok) {
-          setRecommendations((await recRes.json()) as StructuredAiResponse);
-        }
-        if (rtRes.ok) {
-          setRoutine((await rtRes.json()) as DailyRoutinePlan);
+        if (!controller.signal.aborted) {
+          setRecommendations(recData);
+          setRoutine(rtData);
         }
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
