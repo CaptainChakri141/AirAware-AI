@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -35,14 +35,15 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 export default function AirBuddyModule({ snapshot, profile }: AirBuddyModuleProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const msgSeqRef = useRef(0);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome-airbuddy",
       role: "assistant",
       content: `Hi! I'm **AirBuddy**, your environmental safety assistant. I see you're checking **${snapshot.location.name}** (CPCB AQI **${snapshot.aqi} — ${snapshot.category}**)${
         snapshot.isDemoData ? " [DEMO DATA]" : ""
       }. Ask me about outdoor exercise, children's play, N95 masks, indoor ventilation, or reducing emissions!`,
-      timestampIso: new Date().toISOString(),
+      timestampIso: snapshot.lastUpdatedIso,
       aqiUsed: snapshot.aqi,
       isDemoData: snapshot.isDemoData,
     },
@@ -55,8 +56,9 @@ export default function AirBuddyModule({ snapshot, profile }: AirBuddyModuleProp
     const trimmed = text.trim();
     if (!trimmed || sending) return;
 
+    const userId = `u-${++msgSeqRef.current}`;
     const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
+      id: userId,
       role: "user",
       content: trimmed,
       timestampIso: new Date().toISOString(),
@@ -77,7 +79,7 @@ export default function AirBuddyModule({ snapshot, profile }: AirBuddyModuleProp
         }))
       );
       const assistantMsg: ChatMessage = {
-        id: `a-${Date.now()}`,
+        id: `a-${++msgSeqRef.current}`,
         role: "assistant",
         content:
           data.reply ||
@@ -92,7 +94,7 @@ export default function AirBuddyModule({ snapshot, profile }: AirBuddyModuleProp
       setMessages((prev) => [
         ...prev,
         {
-          id: `err-${Date.now()}`,
+          id: `err-${++msgSeqRef.current}`,
           role: "assistant",
           content:
             "Unable to reach AirBuddy server right now. Check your connection and try again.",

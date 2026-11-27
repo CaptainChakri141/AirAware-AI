@@ -111,4 +111,33 @@ describe("Next.js API Route Handlers", () => {
     });
     expect((await postChat(emptyReq)).status).toBe(400);
   });
+
+  it("enforces 413 payload size limit and 429 rate limits on POST endpoints", async () => {
+    const oversized = new NextRequest("http://localhost:3000/api/chat", {
+      method: "POST",
+      body: JSON.stringify({ padding: "x".repeat(70_000) }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect((await postChat(oversized)).status).toBe(413);
+
+    const snapshot = buildDemoAirQualitySnapshot(DEMO_LOCATIONS[0]);
+    const profile = SAMPLE_PROFILES[0];
+    let hit429 = false;
+    for (let i = 0; i < 35; i++) {
+      const req = new NextRequest("http://localhost:3000/api/chat", {
+        method: "POST",
+        body: JSON.stringify({ question: "mask?", snapshot, profile, history: [] }),
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": "10.0.0.42",
+        },
+      });
+      const res = await postChat(req);
+      if (res.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    expect(hit429).toBe(true);
+  });
 });

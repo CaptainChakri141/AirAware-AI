@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateAirBuddyReply } from "@/lib/ai-engine";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { parseJsonWithSizeLimit } from "@/lib/request-guard";
 import { LifestyleProfileSchema, SnapshotPayloadSchema } from "@/lib/validation";
 import type { AirQualitySnapshot, UserLifestyleProfile } from "@/types/airaware";
 
@@ -31,8 +32,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
-    const parsed = ChatBodySchema.safeParse(body);
+    const bodyResult = await parseJsonWithSizeLimit(request);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = ChatBodySchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid chat request", details: parsed.error.flatten() },
@@ -54,9 +59,9 @@ export async function POST(request: NextRequest) {
       aqiUsed: parsed.data.snapshot.aqi,
       isDemoData: parsed.data.snapshot.isDemoData,
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "AirBuddy failed to respond" },
+      { error: "AirBuddy is temporarily unable to process your message." },
       { status: 500 }
     );
   }

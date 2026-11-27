@@ -28,6 +28,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { clientSearchLocations } from "@/lib/client-api";
 import { getCpcbStyle } from "@/lib/cpcb-aqi";
 import type { AirQualitySnapshot, LocationOption } from "@/types/airaware";
@@ -458,6 +459,27 @@ export default function AirQualityModule({
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          <div className="sr-only">
+            <table>
+              <caption>Next 24-hour CPCB AQI forecast values</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Hour</th>
+                  <th scope="col">CPCB AQI</th>
+                  <th scope="col">Category</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshot.hourlyForecast.slice(0, 12).map((h) => (
+                  <tr key={h.timeIso}>
+                    <td>{h.hourLabel}</td>
+                    <td>{h.aqi}</td>
+                    <td>{h.category}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div
@@ -491,6 +513,27 @@ export default function AirQualityModule({
                 <Bar dataKey="aqiMax" name="Peak AQI" fill="#ea580c" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+          <div className="sr-only">
+            <table>
+              <caption>7-day CPCB AQI daily average and peak summary</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Average AQI</th>
+                  <th scope="col">Peak AQI</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshot.sevenDayTrend.map((d) => (
+                  <tr key={d.dateIso}>
+                    <td>{d.dayLabel}</td>
+                    <td>{d.aqiAvg}</td>
+                    <td>{d.aqiMax}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -559,11 +602,13 @@ export default function AirQualityModule({
             <h3 className="text-base font-bold text-slate-900">Neighborhood Monitoring Map</h3>
             <span className="text-xs text-slate-600">Leaflet + OpenStreetMap</span>
           </div>
-          <AqiMap
-            activeSnapshot={snapshot}
-            comparisonSnapshots={comparisonSnapshots}
-            onSelectLocation={onSelectLocation}
-          />
+          <ErrorBoundary fallbackTitle="Interactive Map Temporarily Unavailable">
+            <AqiMap
+              activeSnapshot={snapshot}
+              comparisonSnapshots={comparisonSnapshots}
+              onSelectLocation={onSelectLocation}
+            />
+          </ErrorBoundary>
         </div>
       </div>
     </div>

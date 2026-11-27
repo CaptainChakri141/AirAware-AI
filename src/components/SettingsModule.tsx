@@ -39,25 +39,26 @@ export default function SettingsModule({
   onExportUserData,
   onResetAllData,
 }: SettingsModuleProps) {
-  const [health, setHealth] = useState<HealthSummary | null>(null);
+  const supabaseEnabled = isSupabaseConfigured();
+  const [health, setHealth] = useState<HealthSummary | null>(() =>
+    process.env.NEXT_PUBLIC_STATIC_EXPORT === "true"
+      ? {
+          integrations: {
+            geminiConfigured: false,
+            supabaseConfigured: isSupabaseConfigured(),
+            openMeteoEnabled: true,
+          },
+        }
+      : null
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authUserEmail, setAuthUserEmail] = useState<string | null>(null);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const supabaseEnabled = isSupabaseConfigured();
-
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_STATIC_EXPORT === "true") {
-      setHealth({
-        integrations: {
-          geminiConfigured: false,
-          supabaseConfigured: supabaseEnabled,
-          openMeteoEnabled: true,
-        },
-      });
-    } else {
+    if (process.env.NEXT_PUBLIC_STATIC_EXPORT !== "true") {
       fetch("/api/health")
         .then((r) => r.json())
         .then((d) => setHealth(d))

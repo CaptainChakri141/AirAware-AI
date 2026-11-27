@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generatePersonalizedRecommendations } from "@/lib/ai-engine";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { parseJsonWithSizeLimit } from "@/lib/request-guard";
 import { LifestyleProfileSchema, SnapshotPayloadSchema } from "@/lib/validation";
 import type { AirQualitySnapshot, UserLifestyleProfile } from "@/types/airaware";
 
@@ -21,8 +22,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
-    const parsed = BodySchema.safeParse(body);
+    const bodyResult = await parseJsonWithSizeLimit(request);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = BodySchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid request payload", details: parsed.error.flatten() },
@@ -35,9 +40,9 @@ export async function POST(request: NextRequest) {
       parsed.data.profile as UserLifestyleProfile
     );
     return NextResponse.json(result);
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to generate recommendations" },
+      { error: "Unable to generate recommendations at this time." },
       { status: 500 }
     );
   }

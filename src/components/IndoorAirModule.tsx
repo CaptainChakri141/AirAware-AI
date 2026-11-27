@@ -14,6 +14,7 @@ import {
   Wind,
 } from "lucide-react";
 import { INDOOR_ROOM_GUIDES } from "@/lib/demo-data";
+import { calculateDailyPm25Exposure } from "@/lib/exposure-calculator";
 import type {
   AirQualitySnapshot,
   IndoorRoomType,
@@ -41,6 +42,8 @@ export default function IndoorAirModule({
   const guide = INDOOR_ROOM_GUIDES[selectedRoom];
   const [roomAreaSqFt, setRoomAreaSqFt] = useState<number>(guide.typicalSqFt);
   const [ceilingHeightFt, setCeilingHeightFt] = useState<number>(9.5);
+  const [usePurifierSim, setUsePurifierSim] = useState<boolean>(profile.hasAirPurifier);
+  const [useN95Sim, setUseN95Sim] = useState<boolean>(snapshot.aqi >= 201);
 
   function selectRoom(room: IndoorRoomType) {
     setSelectedRoom(room);
@@ -50,6 +53,12 @@ export default function IndoorAirModule({
   // CADR calculation: Volume (m3) * 4.5 Air Changes per Hour (for severe urban smog)
   const roomVolumeM3 = roomAreaSqFt * ceilingHeightFt * 0.0283168;
   const recommendedCadr = Math.round(roomVolumeM3 * 4.5);
+  const exposureSim = calculateDailyPm25Exposure({
+    ambientPm25UgM3: snapshot.pollutants.pm25,
+    outdoorMinutesPerDay: profile.outdoorDurationMinutes,
+    hasAirPurifier: usePurifierSim,
+    usesN95Outdoors: useN95Sim,
+  });
 
   const openWindowSafe = snapshot.aqi <= 150;
 
@@ -265,6 +274,56 @@ export default function IndoorAirModule({
                 built-in ionizers/ozone generators.
               </p>
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-800 shadow-sm space-y-2.5">
+            <p className="font-bold text-slate-900">
+              Daily PM2.5 Exposure Estimator (EPA Dosing Math)
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={usePurifierSim}
+                  onChange={(e) => setUsePurifierSim(e.target.checked)}
+                  className="h-4 w-4 accent-emerald-700"
+                />
+                HEPA / DIY MERV-13 Box
+              </label>
+              <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useN95Sim}
+                  onChange={(e) => setUseN95Sim(e.target.checked)}
+                  className="h-4 w-4 accent-emerald-700"
+                />
+                Fitted N95 Outdoors
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 border border-slate-200/70">
+              <div>
+                <p className="text-[11px] text-slate-600">Unmitigated Baseline</p>
+                <p className="text-base font-bold text-rose-800">
+                  {exposureSim.baselineInhaledUgPerDay} ug/day
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-slate-600">With Protection (-{exposureSim.reductionPct}%)</p>
+                <p className="text-base font-bold text-emerald-800">
+                  {exposureSim.mitigatedInhaledUgPerDay} ug/day
+                </p>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-600">{exposureSim.formulaSummary}</p>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
+            <p className="font-bold">Low-Cost Alternative: DIY Corsi-Rosenthal Box</p>
+            <p className="mt-1 leading-relaxed text-emerald-900">
+              For budget-constrained households, taping 4 MERV-13 pleated filters to a standard box
+              fan creates high-flow particulate filtration (~260+ CFM CADR) at a fraction of
+              commercial HEPA cost. Never leave unguarded fans near small children.
+            </p>
           </div>
 
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">

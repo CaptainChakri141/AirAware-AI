@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import AirQualityModule from "@/components/AirQualityModule";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import RightAiPanel from "@/components/RightAiPanel";
 import {
   clientFetchAirQuality,
@@ -183,23 +184,30 @@ export default function AirAwareApp({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen, mobileAiOpen]);
 
-  // Hydrate persisted state once on mount
+  // Hydrate persisted state once on mount asynchronously
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.profile) setProfile(parsed.profile);
-        if (parsed.savedLocations?.length) setSavedLocations(parsed.savedLocations);
-        if (parsed.impactEntries) setImpactEntries(parsed.impactEntries);
-        if (parsed.savedRoutines) setSavedRoutines(parsed.savedRoutines);
-        if (parsed.adoptedChoices) setAdoptedChoices(parsed.adoptedChoices);
-        if (parsed.alertPrefs) setAlertPrefs(parsed.alertPrefs);
-        if (typeof parsed.demoMode === "boolean") setDemoMode(parsed.demoMode);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.profile) setProfile(parsed.profile);
+          if (parsed.savedLocations?.length) setSavedLocations(parsed.savedLocations);
+          if (parsed.impactEntries) setImpactEntries(parsed.impactEntries);
+          if (parsed.savedRoutines) setSavedRoutines(parsed.savedRoutines);
+          if (parsed.adoptedChoices) setAdoptedChoices(parsed.adoptedChoices);
+          if (parsed.alertPrefs) setAlertPrefs(parsed.alertPrefs);
+          if (typeof parsed.demoMode === "boolean") setDemoMode(parsed.demoMode);
+        }
+      } catch {
+        // ignore invalid storage
       }
-    } catch {
-      // ignore invalid storage
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Persist key user state
@@ -295,6 +303,8 @@ export default function AirAwareApp({
       const controller = new AbortController();
       aiAbortRef.current = controller;
 
+      await Promise.resolve();
+      if (controller.signal.aborted) return;
       setLoadingRecs(true);
       setLoadingRoutine(true);
 
@@ -323,8 +333,14 @@ export default function AirAwareApp({
   );
 
   useEffect(() => {
-    fetchAiAndRoutine(snapshot, profile);
-    return () => aiAbortRef.current?.abort();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void fetchAiAndRoutine(snapshot, profile);
+    });
+    return () => {
+      active = false;
+      aiAbortRef.current?.abort();
+    };
   }, [snapshot, profile, fetchAiAndRoutine]);
 
   function handleSelectLocation(loc: LocationOption) {
@@ -602,6 +618,7 @@ export default function AirAwareApp({
 
         {/* Center Main Content */}
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 space-y-5 focus:outline-none">
+          <ErrorBoundary fallbackTitle="Module Display Error">
           {/* Top Critical Smart Alert Banner */}
           {activeAlerts.some((a) => a.severity === "critical" || a.severity === "warning") &&
             activeNav === "overview" && (
@@ -768,6 +785,7 @@ export default function AirAwareApp({
               onResetAllData={handleResetData}
             />
           )}
+          </ErrorBoundary>
         </main>
 
         {/* Desktop Right AI Insights Panel */}
